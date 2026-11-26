@@ -8,7 +8,7 @@ export function WorkspaceProvider({ children }) {
   const [document, setDocument] = useState(null);
   const [documentRole, setDocumentRole] = useState("viewer");
   const [collaborators, setCollaborators] = useState([]);
-  const [activeDoc, setActiveDoc] = useState("welcome");
+  const [activeDoc, setActiveDoc] = useState("");
   const [status, setStatus] = useState("Saved to this room");
 
   const value = useMemo(() => ({

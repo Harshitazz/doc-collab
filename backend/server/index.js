@@ -5,7 +5,7 @@ import { corsOrigins, port } from "./config/runtime-config.js";
 import { authRouter } from "./routes/auth-routes.js";
 import { documentRouter } from "./routes/document-routes.js";
 import { createCollaborationServer } from "./collaboration/websocket-server.js";
-import { startBackupSchedule } from "./data/database-backup.js";
+import { redisStatus } from "./collaboration/redis-bus.js";
 import { closeDatabase, initializeDatabase, pool } from "./data/database.js";
 
 const app = express();
@@ -33,10 +33,12 @@ app.get("/health", (_request, response) => response.json({ status: "ok" }));
 app.get("/ready", async (_request, response) => {
   try {
     await pool.query("SELECT 1");
+    const redis = redisStatus();
     response.json({
       status: "ready",
       database: "postgres",
-      redis: Boolean(process.env.REDIS_URL),
+      redis: redis.connected,
+      redisConfigured: redis.configured,
     });
   } catch {
     response.status(503).json({ status: "unavailable" });
@@ -46,7 +48,6 @@ app.use("/api/auth", authRouter);
 app.use("/api/documents", documentRouter);
 
 createCollaborationServer(httpServer, corsOrigins);
-startBackupSchedule();
 
 httpServer.listen(port, () => {
   console.log(`Folio server listening on http://localhost:${port}`);

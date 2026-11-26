@@ -38,10 +38,19 @@ export function createCollaborationServer(httpServer, allowedOrigins = []) {
     }
     const url = new URL(request.url, "http://localhost");
     const documentId = url.searchParams.get("documentId");
+    if (
+      !documentId ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        documentId,
+      )
+    ) {
+      socket.close(1008, "Valid document ID required");
+      return;
+    }
     const token =
       url.searchParams.get("token") || cookieValue(request, sessionCookieName);
     const user = await userFromToken(token);
-    if (!user || !documentId || !(await canAccess(documentId, user.id))) {
+    if (!user || !(await canAccess(documentId, user.id))) {
       socket.close(1008, "Authentication or document access required");
       return;
     }

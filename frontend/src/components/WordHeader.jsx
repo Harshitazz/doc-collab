@@ -18,6 +18,7 @@ export function WordHeader({
   activePanel,
   showDocMenu,
   onTitleChange,
+  onBackToDashboard,
   onToggleDocMenu,
   onSelectDocument,
   onCreateDocument,
@@ -27,10 +28,10 @@ export function WordHeader({
   const { document, documentRole, documents, collaborators, status } = useWorkspace();
   return (
     <header className="topbar word-topbar">
-      <div className="word-brand">
+      <button className="word-brand" onClick={onBackToDashboard} title="Back to documents" type="button">
         <span className="app-launcher"><Grid2X2 size={17} /></span>
         <strong>Word</strong>
-      </div>
+      </button>
       <div className="document-title-area">
         <input
           className="document-name-input"

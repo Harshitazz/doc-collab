@@ -10,7 +10,15 @@ export async function apiRequest(path, options = {}) {
       ...options.headers,
     },
   });
-  const result = response.status === 204 ? null : await response.json();
+  const responseBody = response.status === 204 ? "" : await response.text();
+  let result = null;
+  if (responseBody) {
+    try {
+      result = JSON.parse(responseBody);
+    } catch {
+      result = { error: responseBody.slice(0, 300) };
+    }
+  }
   if (!response.ok) {
     const error = new Error(result?.error || `Request failed (${response.status})`);
     error.status = response.status;

@@ -1,5 +1,10 @@
 -- Core account, document, collaboration, comment, and chat schema.
 -- This file is applied on backend startup and intentionally uses idempotent DDL.
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,

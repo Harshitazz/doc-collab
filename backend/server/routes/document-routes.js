@@ -20,6 +20,16 @@ import {
 
 export const documentRouter = Router();
 documentRouter.use(requireAuthentication);
+documentRouter.param("documentId", (request, response, next, documentId) => {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      documentId,
+    )
+  ) {
+    return response.status(400).json({ error: "Invalid document ID" });
+  }
+  next();
+});
 
 documentRouter.get("/", async (request, response) => {
   response.json(await listDocumentsForUser(request.user.id));

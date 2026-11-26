@@ -16,7 +16,21 @@ export const pool = new Pool({
 
 export async function initializeDatabase() {
   const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
-  await pool.query(schema);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(schema);
+    await client.query(
+      "INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING",
+      ["2026-11-26-core-collaboration"],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function runQuery(text, values = []) {

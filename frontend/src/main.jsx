@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Y from "yjs";
-import { authenticate, getCurrentUser } from "./services/auth-service.js";
+import { authenticate, getCurrentUser, logout } from "./services/auth-service.js";
 import {
   createDocument as createDocumentRequest,
   getDocument,
@@ -9,13 +9,14 @@ import {
   renameDocument,
 } from "./services/document-service.js";
 import { AuthScreen } from "./components/AuthScreen.jsx";
+import { DocumentDashboard } from "./components/DocumentDashboard.jsx";
 import { connectToDocument } from "./services/realtime-service.js";
 import { CollaborationPanel } from "./components/CollaborationPanel.jsx";
 import { DocumentCanvas } from "./components/DocumentCanvas.jsx";
 import { EditorRibbon } from "./components/EditorRibbon.jsx";
 import { EditorStatusBar } from "./components/EditorStatusBar.jsx";
 import { RibbonTabs, WordHeader } from "./components/WordHeader.jsx";
-import { createInvite } from "./services/invite-service.js";
+import { acceptInvite, createInvite } from "./services/invite-service.js";
 import {
   addComment,
   listComments,
@@ -49,6 +50,7 @@ function App() {
     name: "",
   });
   const [authError, setAuthError] = useState("");
+  const [documentsLoading, setDocumentsLoading] = useState(true);
   const [revisions, setRevisions] = useState([]);
   const [activePanel, setActivePanel] = useState(null);
   const [activeTab, setActiveTab] = useState("Home");
@@ -71,16 +73,29 @@ function App() {
   const chatListRef = useRef(null);
 
   useEffect(() => {
-    getCurrentUser().then(setAuth);
+    getCurrentUser().then(setAuth).catch((error) => setStatus(error.message));
   }, []);
   useEffect(() => {
-    if (auth)
-      listDocuments().then((items) => {
+    if (!auth) {
+      setDocumentsLoading(false);
+      return;
+    }
+    setDocumentsLoading(true);
+    listDocuments().then((items) => {
         setDocuments(items);
-        if (items.length && !items.some((item) => item.id === activeDoc)) {
-          setActiveDoc(items[0].id);
-        }
-      });
+      }).catch((error) => setStatus(error.message))
+      .finally(() => setDocumentsLoading(false));
+  }, [auth]);
+  useEffect(() => {
+    const inviteId = new URLSearchParams(location.search).get("invite");
+    if (!auth || !inviteId) return;
+    window.history.replaceState({}, "", location.pathname);
+    acceptInvite(inviteId)
+      .then(async ({ documentId }) => {
+        setDocuments(await listDocuments());
+        setActiveDoc(documentId);
+      })
+      .catch((error) => setStatus(error.message));
   }, [auth]);
   useEffect(() => {
     if (!auth || !activeDoc) return;
@@ -95,7 +110,8 @@ function App() {
       .catch((error) => setStatus(error.message));
   }, [activeDoc, auth]);
   useEffect(() => {
-    if (!auth) return;
+    if (!auth || !activeDoc) return;
+    setDocument(null);
     getDocument(activeDoc).then(
       ({ document: next, revisions: history, role }) => {
         setDocument(next);
@@ -261,6 +277,7 @@ function App() {
     exec("formatBlock", blocks[style]);
   }
   function selectDocument(id) {
+    setDocument(null);
     setActiveDoc(id);
     setActivePanel(null);
     setComments([]);
@@ -268,12 +285,13 @@ function App() {
     setSelectedQuote("");
     selectionAnchorRef.current = null;
   }
-  async function createDocument() {
-    const created = await createDocumentRequest();
+  async function createDocument(title = "Untitled document") {
+    const created = await createDocumentRequest(title);
     setDocuments((current) => [
-      { id: created.id, title: "Untitled document", version: 0 },
+      { id: created.id, title: title || "Untitled document", version: 0, role: "owner", updated_at: new Date().toISOString() },
       ...current,
     ]);
+    setDocument(null);
     setActiveDoc(created.id);
   }
   function updateTitle(event) {
@@ -413,6 +431,29 @@ function App() {
         }}
       />
     );
+  if (!activeDoc) {
+    if (documentsLoading)
+      return (
+        <div className="loading">
+          Loading your workspace<span>•</span><span>•</span><span>•</span>
+        </div>
+      );
+    return (
+      <DocumentDashboard
+        user={auth}
+        documents={documents}
+        onOpenDocument={selectDocument}
+        onCreateDocument={() => createDocument()}
+        onSignOut={async () => {
+          await logout();
+          setAuth(null);
+          setDocuments([]);
+          setDocument(null);
+          setActiveDoc("");
+        }}
+      />
+    );
+  }
   if (!document)
     return (
       <div className="loading">
@@ -428,6 +469,7 @@ function App() {
           activePanel={activePanel}
           showDocMenu={showDocMenu}
           onTitleChange={updateTitle}
+          onBackToDashboard={() => setActiveDoc("")}
           onToggleDocMenu={() => setShowDocMenu((open) => !open)}
           onSelectDocument={(id) => { selectDocument(id); setShowDocMenu(false); }}
           onCreateDocument={() => { createDocument(); setShowDocMenu(false); }}

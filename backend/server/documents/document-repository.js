@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { runQuery, runTransaction } from "../data/database.js";
 
-const starterContent = "<p>Start writing here...</p>";
+const starterContent = "";
 
 export async function findDocument(id) {
   return (await runQuery("SELECT * FROM documents WHERE id = $1", [id]))[0];
