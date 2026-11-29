@@ -70,7 +70,7 @@ export function WordHeader({
             <div
               key={`${person.name}-${index}`}
               className="avatar mini"
-              style={{ background: person.color || ["#d97757", "#5f8f86", "#b7791f", "#6d5cae"][index] }}
+              style={{ background: person.color || ["#3978bd", "#5b9bd5", "#387e9c", "#5d6fb2"][index % 4] }}
               title={person.name}
             >
               {person.name.slice(0, 1)}
